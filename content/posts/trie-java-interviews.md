@@ -13,7 +13,7 @@ description: >-
 tags:
   - java
   - algorithms
-  - interview-prep
+  - interview
   - data-structures
 categories: article
 keywords:
