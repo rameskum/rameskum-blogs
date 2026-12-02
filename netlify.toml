@@ -1,6 +1,44 @@
 [build]
-  command = "hugo --gc --minify && npx --yes pagefind@1 --site public"
+  # pagefind is pinned to an exact version so a new release cannot change the
+  # search index or UI (layouts/search.html uses the 1.5+ component UI) without a commit.
+  command = "hugo --gc --minify && npx --yes pagefind@1.6.0 --site public"
   publish = "public"
 
 [build.environment]
   HUGO_VERSION = "0.166.0"
+  # Node runs only `npx pagefind`; pin the major so Netlify's default image
+  # bump cannot change it underneath us.
+  NODE_VERSION = "24"
+
+# Security headers for every response. HSTS is already sent by Netlify for the
+# custom domain, so it is not repeated here. No script-src CSP: the theme uses
+# inline scripts and the site loads Google Analytics, GoatCounter, Giscus and
+# Google Fonts, so only frame-ancestors is enforced.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Content-Security-Policy = "frame-ancestors 'self'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
+# Hugo fingerprints CSS/JS under /assets/ (content hash in the file name),
+# so they can be cached forever.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Pagefind's entry files (pagefind.js, pagefind-entry.json) keep stable names
+# across builds, so revalidate them instead of caching long.
+[[headers]]
+  for = "/pagefind/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Static images and icons are not fingerprinted: cache for a day.
+[[headers]]
+  for = "/images/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
