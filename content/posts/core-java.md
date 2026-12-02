@@ -1,5 +1,6 @@
 ---
 title: 'Core Java'
+description: "Core Java interview notes: String concepts, the hashCode and equals contract, immutability, and OOP concepts such as polymorphism and inheritance."
 date: 2024-05-29T09:50:09-04:00
 draft: false
 tags:
