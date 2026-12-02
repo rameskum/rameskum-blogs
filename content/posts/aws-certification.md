@@ -1,5 +1,6 @@
 ---
 title: 'Aws Certification'
+description: "Why an AWS Certification is worth earning, what the certifications cover, how to choose the right one for your role, and how to prepare for the exam."
 date: 2024-04-15T16:51:05-04:00
 draft: false
 tags:

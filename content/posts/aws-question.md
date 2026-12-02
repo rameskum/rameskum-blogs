@@ -1,5 +1,6 @@
 ---
 title: 'Aws Questions'
+description: "Five scenario-based AWS interview questions with answers: scaling a shop website, diagnosing a slow database, controlling startup costs, migrating a nonprofit's data, and storing customer data securely."
 date: 2024-07-16T10:50:12-04:00
 draft: false
 tags:

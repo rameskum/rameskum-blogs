@@ -1,5 +1,6 @@
 ---
 title: 'Java Concurrency Multithreading'
+description: "Java concurrency notes: creating threads, the Java Memory Model, race conditions, synchronized and volatile, ThreadLocal, thread pools, locks and ExecutorService."
 date: 2024-07-23T20:25:44-04:00
 draft: false
 tags:

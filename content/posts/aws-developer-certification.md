@@ -1,5 +1,6 @@
 ---
 title: 'Aws Developer Certification'
+description: "Study notes for the AWS Certified Developer - Associate exam: exam breakdown, who should take it, recommended whitepapers, and Elastic Beanstalk environments, deployment policies and blue/green deployments."
 date: 2024-04-16T09:50:09-04:00
 draft: false
 tags:

@@ -1,5 +1,6 @@
 ---
 title: 'Asynchronous Programming in Java'
+description: "Notes on asynchronous programming in Java: how parallel, concurrent and asynchronous execution differ, what a promise is, and how CompletableFuture composes async work."
 date: 2024-07-21T22:30:12-04:00
 draft: false
 tags:

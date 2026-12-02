@@ -1,5 +1,6 @@
 ---
 title: 'Java Streams'
+description: "Java Streams interview exercises with solutions: sum, average, squares, partitioning, prefix filters, duplicates, max and min, and the second-smallest number."
 date: 2024-07-29T16:21:42-04:00
 draft: false
 tags:

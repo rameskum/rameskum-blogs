@@ -1,5 +1,6 @@
 ---
 title: Algorithms - Graphs
+description: "Study notes on graph algorithms: undirected and directed graph representations, DFS and BFS, topological sort, strong components, minimum spanning trees (Kruskal, Prim) and shortest paths (Dijkstra, Bellman-Ford)."
 date: 2024-03-01 09:00:00
 tags:
   - algorithms

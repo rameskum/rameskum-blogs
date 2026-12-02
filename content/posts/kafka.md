@@ -1,5 +1,6 @@
 ---
 title: 'Apache Kafka Crash Course'
+description: "A crash course on Apache Kafka: brokers, producers, consumers, topics and partitions, queue vs pub/sub, running ZooKeeper and a broker locally, pros and cons, and common interview questions."
 date: 2024-04-27T09:50:09-04:00
 draft: false
 tags:

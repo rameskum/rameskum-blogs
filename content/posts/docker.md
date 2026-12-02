@@ -1,5 +1,6 @@
 ---
 title: 'Docker'
+description: "Docker notes: installation, storage drivers, running images, logging drivers, Swarm, namespaces, control groups, Dockerfiles and multi-stage builds, plus everyday image and container commands."
 date: 2024-07-03T09:50:09-04:00
 draft: false
 tags:
