@@ -5,14 +5,14 @@ draft: false
 ShowToc: true
 description: >-
   Every int in Java is already a 32-bit array, and seven identities about
-  those bits solve seven LeetCode questions in linear time and constant
+  those bits solve eight LeetCode questions in linear time and constant
   space: 136 (XOR cancels), 191 (Kernighan's n & (n-1)), 231, 260
   (n & -n), 268 (XOR the range), 338 (drop the last bit), 461, and 190.
   Twenty tests, run twice, every number below measured.
 tags:
   - java
   - algorithms
-  - interview-prep
+  - interview
   - bit-manipulation
 categories: article
 keywords:
@@ -25,7 +25,7 @@ keywords:
   - n and n-1 lowest set bit
 ---
 
-Every `int` in Java is already a 32-bit array, and the interview questions in this post are all the same question in different clothes: *which identity about those bits turns a counting problem into a one-pass problem?* A HashMap counts; a bit trick does not need to, because the bits already carry the information. The seven tricks below are identities, not algorithms — each one is a line of algebra with a proof you can do on a whiteboard — and each one solves a real LeetCode question in O(n) time and O(1) space. The HashMap versions all work too, and the post says exactly where they lose: one integer of state instead of a table.
+Every `int` in Java is already a 32-bit array, and the interview questions in this post are all the same question in different clothes: *which identity about those bits turns a counting problem into a one-pass problem?* A HashMap counts; a bit trick does not need to, because the bits already carry the information. The seven tricks below are identities, not algorithms — each one is a line of algebra with a proof you can do on a whiteboard — and each one solves a real LeetCode question (eight in all, since one trick has a one-line corollary) in O(n) time and O(1) space. The HashMap versions all work too, and the post says exactly where they lose: one integer of state instead of a table.
 
 The whole toolkit fits in a table. Everything after it is application.
 
@@ -186,7 +186,7 @@ public static int reverseBits(int n) {
 }
 ```
 
-The one character that matters is `>>>`. The signed shift `>>` drags the sign bit down, so for a negative input the top bits never become 0 and the loop fills the answer with ones — `reverseBits(-3)` must return `0xBFFFFFFF` (`-1073741825`), not a wall of ones. The test suite checks 1,000 random ints against a string-reversal oracle, negatives included.
+Use `>>>`: the problem states an unsigned 32-bit input, and the unsigned shift is the one that treats `n` that way. Negatives are where Java makes this look dangerous — `reverseBits(-3)` must return `0xBFFFFFFF` (`-1073741825`) — but inside a fixed 32-iteration loop the signed `>>` happens to produce the same answer, because the loop only ever reads the original 32 bits. I checked 100,000 random ints and the two versions never differed. Where the choice does bite is a loop that stops early on `n != 0`: with `>>`, a negative `n` is dragged down to -1 and never reaches 0. The test suite checks 1,000 random ints against a string-reversal oracle, negatives included.
 
 The follow-up is the real interview question: if this function is called many times, what do you optimise? Reverse each byte once into a 256-entry lookup table, then combine four bytes — four table lookups instead of 32 loop iterations. Same trick, one level up: precompute the small answers, compose the big one. It is trick 5's shape applied to a different problem, and saying so is the answer.
 
