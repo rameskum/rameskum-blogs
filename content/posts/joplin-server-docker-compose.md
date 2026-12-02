@@ -4,7 +4,7 @@ date: 2026-11-18T08:30:00-05:00
 draft: false
 ShowToc: true
 description: >-
-  Evernote Personal is $14.99 a month and its free tier caps you at 50 notes.
+  Evernote's paid plans start at $99 a year and its free tier caps you at 50 notes.
   Notion's free plan is genuinely usable, but your notes live on someone else's
   servers in a format you can't take with you. Joplin is Markdown notes with
   apps on every platform, and Joplin Server is its official sync backend —
@@ -23,7 +23,7 @@ keywords:
   - replace evernote notion
 ---
 
-Your notes are the most personal data you own after your photos. Journal entries, meeting notes, passwords you jotted down "temporarily" three years ago, the novel outline, the medical notes. Evernote Personal lists at $14.99 a month ($129.99 a year), and its free tier has been squeezed to 50 notes and one notebook since December 2023. Notion's free plan is genuinely usable for a solo user — unlimited pages and blocks — but your notes live on Notion's servers, in Notion's format, under Notion's pricing decisions.
+Your notes are the most personal data you own after your photos. Journal entries, meeting notes, passwords you jotted down "temporarily" three years ago, the novel outline, the medical notes. Evernote's paid plans start at $99 a year (Starter, capped at 1,000 notes; unlimited notes is the $249.99 Advanced plan), and its free tier has been squeezed to 50 notes and one notebook since December 2023. Notion's free plan is genuinely usable for a solo user — unlimited pages and blocks — but your notes live on Notion's servers, in Notion's format, under Notion's pricing decisions.
 
 Joplin takes the other deal: Markdown notes in an open format, free apps on Windows, macOS, Linux, Android, and iOS with no note or device cap, and a sync backend you can run yourself. This guide stands up Joplin Server — the official sync backend — as two Docker containers on your own hardware, turns on end-to-end encryption, connects the web clipper, and proves the phone syncs. It continues the replace-paid-software run alongside [Stirling-PDF](/posts/stirling-pdf-docker-compose/), [Actual Budget](/posts/replace-ynab-actual-budget-docker/), and [Wallos](/posts/wallos-selfhost-subscription-tracker/).
 
@@ -32,8 +32,8 @@ Joplin takes the other deal: Markdown notes in an open format, free apps on Wind
 Three things to know before the compose file, because the "open-source Evernote replacement" label hides all three:
 
 - **The apps are open-source; the server is not.** The desktop, mobile, and terminal apps are AGPL-3.0. Joplin Server carries its own license, the Joplin Server Personal Use License v1 (21 December 2021), which covers non-commercial use — personal and professional note-taking, sharing, and syncing for yourself. It does not cover running it as a company service: granting access to others for commercial purposes, or granting access at all when you're engaged in commercial activities, needs the paid Joplin Server Business edition. For one person syncing their own notes, including work notes, the free server license fits. For a team, it doesn't — read the license file in `packages/server` before deciding.
-- **The server is sync and accounts, not an editor.** There is no note editor in the browser. The admin page manages users and settings; you read and write notes in the apps. If a web editor matters to you, that's Joplin Cloud's web app, not the self-hosted server. What the server adds over syncing to a plain WebDAV folder is better sync performance and notebook sharing.
-- **Joplin is not Notion, and doesn't try to be.** No databases, no kanban boards, no real-time collaboration. Two people editing the same shared note at the same time resolve last-sync-wins. What you get instead is Markdown files in an open format, offline-first apps, and sync you control. And no built-in OCR: if Evernote's searchable scans are your workflow, that's the gap.
+- **The server is sync and accounts, not an editor.** There is no note editor in the browser. The admin page manages users and settings; you read and write notes in the apps. If a browser client matters to you, Joplin has a separate Web App at app.joplincloud.com, which is not part of the self-hosted server. What the server adds over syncing to a plain WebDAV folder is better sync performance and notebook sharing.
+- **Joplin is not Notion, and doesn't try to be.** No databases, no kanban boards, no real-time collaboration. Two people editing the same shared note at the same time resolve last-sync-wins. What you get instead is Markdown files in an open format, offline-first apps, and sync you control. And OCR is narrower: the desktop app extracts text from PNG, JPEG, and PDF attachments so search finds them, but handwriting isn't supported.
 
 This guide pins Joplin Server **3.7.6**, released 16 November 2026. Pinning matters right now: Joplin published a full security review of Joplin Server and Joplin Cloud on 2 November 2026 and told self-hosters to update to 3.7.4 or greater. The 3.7.6 changelog carries further security fixes, including not returning database error messages to clients. Don't run `latest` and don't run an old pin.
 
@@ -169,12 +169,12 @@ Test a restore before you trust the setup with notes you can't afford to lose. A
 ## What you give up, stated plainly
 
 - No web editor, no real-time collaboration, no databases or boards. Joplin is notes, done well.
-- No built-in OCR for scanned documents. Evernote's searchable scans don't carry over.
+- OCR is desktop-only and limited to printed text. Joplin searches the text in PNG, JPEG, and PDF attachments, but it won't read handwriting or unclear photos the way Evernote's scan search can.
 - No relay, no push sync, no one to call. The server is yours, including its uptime and its updates — and after the November security review, "keep it updated" is not optional advice.
 - The license: free for personal use, including your own professional notes. A shared company service needs the Business edition.
 
-What you get is the thing the paid apps can't sell you: Markdown notes, in an open format, synced through a server you own, encrypted with a key only you hold, for the cost of the hardware already running your homelab. Evernote Personal at $129.99 a year and Notion Plus at $120 a year are both fine products. Joplin's argument isn't that they're bad — it's that your notes shouldn't need anyone's permission to exist.
+What you get is the thing the paid apps can't sell you: Markdown notes, in an open format, synced through a server you own, encrypted with a key only you hold, for the cost of the hardware already running your homelab. Evernote Starter at $99 a year and Notion Plus at $120 a year on monthly billing are both fine products. Joplin's argument isn't that they're bad — it's that your notes shouldn't need anyone's permission to exist.
 
 ## Verification note
 
-The compose file and environment variables in this post were checked against the official Joplin Server README and sample compose file in the `laurent22/joplin` repository (dev branch, read 18 November 2026), and the server version against the official Joplin Server changelog (3.7.6, 16 November 2026). The license summary was checked against the actual `packages/server/LICENSE.md` text. Evernote and Notion prices are list prices as published in October 2026 and change — check the vendors' pricing pages before you quote them. The stack itself was not run live for this post: the machine this was written on has no Docker, so the compose file is the verified official sample with the Transcribe service removed and versions pinned, not a booted instance. If you run it and anything differs, the logs will tell you first — `docker compose logs app` is always step one.
+The compose file and environment variables in this post were checked against the official Joplin Server README and sample compose file in the `laurent22/joplin` repository (dev branch, read 18 November 2026), and the server version against the official Joplin Server changelog (3.7.6, 16 November 2026). The license summary was checked against the actual `packages/server/LICENSE.md` text. Evernote and Notion prices are list prices as published on the vendors' pricing pages in December 2026 and change — check the vendors' pricing pages before you quote them. The stack itself was not run live for this post: the machine this was written on has no Docker, so the compose file is the verified official sample with the Transcribe service removed and versions pinned, not a booted instance. If you run it and anything differs, the logs will tell you first — `docker compose logs app` is always step one.
