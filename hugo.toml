@@ -3,12 +3,12 @@ locale = "en-us"
 title = "1Stop"
 theme = "PaperMod"
 
-# Number of posts shown per paginated list page (was: 5 on the cactus home page)
+# Number of posts shown per paginated list page
 # Note: the old top-level `paginate` key is ignored by modern Hugo; use [pagination]
 [pagination]
   pagerSize = 5
 
-# Comments via Giscus (GitHub Discussions) — see layouts/_partials/comments.html override
+# Comments via Giscus (GitHub Discussions) - see layouts/_partials/comments.html override
 # Analytics via Google (see layouts/_partials/google_analytics.html override)
 [services.googleAnalytics]
   id = "G-MHRW0K00VZ"
@@ -75,10 +75,10 @@ weight = 5
   # Default social preview image (og:image / twitter:image) for pages without their own cover
   images = ["images/og-default.png"]
   author = "Ramesh"
-  DateFormat = "2006-01-02" # same date format as the old theme
+  DateFormat = "2006-01-02" # ISO dates (YYYY-MM-DD) on post lists and pages
   defaultTheme = "light" # force light theme to match rameskum.com portfolio
   disableThemeToggle = true # no visitor dark mode
-  comments = true # show the Disqus comment section on posts
+  comments = true # show the Giscus comment section on posts (layouts/_partials/comments.html)
 
   # Sections shown on the home page and in archives
   mainSections = ["posts"]
