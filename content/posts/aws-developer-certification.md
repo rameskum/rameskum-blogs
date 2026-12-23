@@ -2,6 +2,7 @@
 title: 'Aws Developer Certification'
 description: "Study notes for the AWS Certified Developer - Associate exam: exam breakdown, who should take it, recommended whitepapers, and Elastic Beanstalk environments, deployment policies and blue/green deployments."
 date: 2024-04-16T09:50:09-04:00
+lastmod: 2026-12-23
 draft: false
 tags:
   - cloud
@@ -11,6 +12,8 @@ keywords:
   - aws
   - certification
 ---
+
+> **Update (2026-12-23):** This post now covers the `DVA-C03` exam. The last day to take `DVA-C02` was 2026-11-30, see the [DVA-C03 exam guide](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html).
 
 AWS Certified Developer - Associate showcases knowledge and understanding of core AWS services, uses, and basic AWS architecture best practices, and proficiency in developing, deploying, and debugging cloud-based applications by using AWS. Preparing for and attaining this certification gives certified individuals more confidence and credibility. Organizations with AWS Certified developers have the assurance of having the right talent to give them a competitive advantage and ensure stakeholder and customer satisfaction.
 
@@ -25,9 +28,9 @@ AWS Certified Developer - Associate showcases knowledge and understanding of cor
 - **Cost** `150 USD`
 - **Format** `65 questions`, either multiple choice or multiple responses.
 - **Delivery method** Pearson VUE testing center or online proctored exam.
-- **Passing** `~72%` _\*\*could be changed._
+- **Passing** `720` on a scaled score of `100-1,000`.
 
-> [Download Exam Guide](https://d1.awsstatic.com/training-and-certification/docs-dev-associate/AWS-Certified-Developer-Associate_Exam-Guide.pdf) | [Download Sample Questions](https://d1.awsstatic.com/training-and-certification/docs-dev-associate/AWS-Certified-Developer-Associate_Sample-Questions.pdf)
+> [Exam Guide](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html) | [Exam Prep Plan](https://skillbuilder.aws/category/exam-prep/developer-associate-DVA-C03)
 
 ## Who should take this exam?
 
@@ -40,18 +43,18 @@ AWS Certified Developer - Associate is a great starting point on the AWS Certifi
 
 ## Personal Notes
 
-- **Code** `DVA-C01` / `DVA-C02 (latest)`, both codes have the same syllabus and only the module distribution has changed.
+- **Code** [`DVA-C03`](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html)
 - **Average Time** `2 mins / question`
 - **Types of Questions** Multiple Choice and Multiple Responses
 
 ### Exam Breakdown
 
-The whole exam is broken down into domains and sub-domains.
+The whole exam is broken down into domains and sub-domains. Of the `65 questions`, `50` are scored and `15` are unscored; the weights in the [exam guide](https://docs.aws.amazon.com/aws-certification/latest/developer-associate-03/developer-associate-03.html) apply to the scored ones.
 
-- **Deployment** `~24%` roughly `15-16 Questions`
-- **Security** `~26%` roughly `16-17 Questions`
-- **Development** `~32%` roughly `20-21 Questions`
-- **Monitoring and Troubleshooting** `~18%` roughly `11-12 Questions`
+- **Development with AWS Services** `30%` roughly `15 Questions`
+- **Security** `26%` roughly `13 Questions`
+- **Testing and Deployment** `22%` roughly `11 Questions`
+- **Troubleshooting and Optimization** `22%` roughly `11 Questions`
 
 ### Recommended Whitepaper
 
