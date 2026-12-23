@@ -2,6 +2,7 @@
 title: 'Aws Certification'
 description: "Why an AWS Certification is worth earning, what the certifications cover, how to choose the right one for your role, and how to prepare for the exam."
 date: 2024-04-15T16:51:05-04:00
+lastmod: 2026-12-23
 draft: false
 tags:
   - cloud
@@ -34,7 +35,7 @@ AWS offers a variety of certifications catering to different roles and experienc
 
 - **AWS Certified Cloud Practitioner**: Ideal for beginners seeking a foundational understanding of the AWS cloud.
 - **AWS Certified Solutions Architect** - Associate: Validates your ability to design and deploy secure, reliable, and cost-effective cloud solutions on AWS.
-- **AWS Certified SysOps Administrator** - Associate: Focuses on deployment, management, and operations of AWS services.
+- **[AWS Certified CloudOps Engineer](https://aws.amazon.com/certification/certified-cloudops-engineer-associate)** - Associate: Focuses on monitoring, maintaining, and operating workloads on AWS. Formerly SysOps Administrator - Associate (renamed with the `SOA-C03` exam in September 2025).
 - **[AWS Certified Developer](../aws-developer-certification)** - Associate: Geared towards developers who build and deploy applications on AWS.
 
 > Please refer [https://aws.amazon.com/certification/](https://aws.amazon.com/certification/) for more details.
