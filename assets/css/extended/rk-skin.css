@@ -21,7 +21,7 @@
   --code-block-bg: #201e1b;
   --border: #b9bbb3;
   --radius: 4px;
-  --rk-accent: #e85a32;
+  --rk-accent: #b03d1a;
   color-scheme: light;
 
   /* Font stacks */
@@ -297,6 +297,11 @@ em.rk-accent {
   background: var(--code-block-bg) !important;
   border: 1px solid #2a2824;
   border-radius: var(--radius);
+}
+
+/* Comments: the theme's #6e738d is only 3.6:1 on the code block background */
+.chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf, .sd, .sh) {
+  color: #8b90a8;
 }
 
 .copy-code {
