@@ -2,6 +2,7 @@
 title: 'Docker'
 description: "Docker notes: installation, storage drivers, running images, logging drivers, Swarm, namespaces, control groups, Dockerfiles and multi-stage builds, plus everyday image and container commands."
 date: 2024-07-03T09:50:09-04:00
+lastmod: 2026-12-23
 draft: false
 tags:
   - docker
@@ -178,15 +179,14 @@ Multi-stage builds have more than one `FROM` directive in the Dockerfile, with e
 # name the first compiler stage to be referenced in later layer
 FROM golang:1.12.4 AS compiler
 WORKDIR /helloworld
-COPY helloworld.go.
+COPY helloworld.go .
 RUN GOOS=linux go build -a -installsuffix cgo -o helloworld .
 
 # start a new layer stage
 FROM alpine:3.9.3
 WORKDIR /root
 COPY --from=compiler /helloworld/helloworld .
-CMD L"
--/helloworld"]
+CMD ["./helloworld"]
 ```
 
 #### Managing Image
