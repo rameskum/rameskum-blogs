@@ -324,3 +324,22 @@ em.rk-accent {
   --pagefind-ui-border: var(--border);
   --pagefind-ui-font: var(--rk-font-sans);
 }
+
+/* =============================================================================
+   9. 404
+   ============================================================================= */
+
+.not-found-page {
+  text-align: center;
+  padding: 4rem 0;
+}
+
+.not-found-page h1 {
+  font-size: clamp(5rem, 25vw, 10rem);
+  line-height: 1.1;
+}
+
+.not-found-page a {
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
