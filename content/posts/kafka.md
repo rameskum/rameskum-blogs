@@ -1,7 +1,8 @@
 ---
 title: 'Apache Kafka Crash Course'
-description: "A crash course on Apache Kafka: brokers, producers, consumers, topics and partitions, queue vs pub/sub, running ZooKeeper and a broker locally, pros and cons, and common interview questions."
+description: "A crash course on Apache Kafka: brokers, producers, consumers, topics and partitions, queue vs pub/sub, running a single-node KRaft broker locally, pros and cons, and common interview questions."
 date: 2024-04-27T09:50:09-04:00
+lastmod: 2026-12-23
 draft: false
 tags:
   - kafka
@@ -67,18 +68,24 @@ It is possible that one broker be leader for one partition and a follower for an
 
 **But where is the leader information store?**
 
-Meet **ZooKeeper**
+Meet **KRaft**: a group of controllers inside Kafka itself stores this information. Kafka 3.x and earlier used **ZooKeeper** for it, and Kafka 4 removed ZooKeeper.
 
 ### Example
 
 #### Spin up Kafka cluster
 
 ```bash
-# run zookeeper
-docker run --name zookeeper  -p 2181:2181 -d zookeeper
-
-# run kafka broker - change the hostname
-docker run -p 9092:9092 --name kafka  -e KAFKA_ZOOKEEPER_CONNECT=MacBook-Air.local:2181 -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://MacBook-Air.local:9092 -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -d confluentinc/cp-kafka
+# single-node Kafka in KRaft mode, no ZooKeeper needed - change the hostname
+docker run --name kafka -p 9092:9092 -d \
+  -e KAFKA_NODE_ID=1 \
+  -e KAFKA_PROCESS_ROLES=broker,controller \
+  -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+  -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://MacBook-Air.local:9092 \
+  -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+  -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+  -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+  -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+  apache/kafka:4.4.0
 ```
 
 #### Write node js Producer/
@@ -214,7 +221,7 @@ run();
 
 #### Cons
 
-- Zookeeper
+- ZooKeeper, a separate system to run (Kafka 3.x and earlier)
 - Producer-explicit partition can lead to problems
 - It is complex to install, configure, and manage
 

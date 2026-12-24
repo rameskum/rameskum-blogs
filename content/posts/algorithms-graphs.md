@@ -2,6 +2,7 @@
 title: Algorithms - Graphs
 description: "Study notes on graph algorithms: undirected and directed graph representations, DFS and BFS, topological sort, strong components, minimum spanning trees (Kruskal, Prim) and shortest paths (Dijkstra, Bellman-Ford)."
 date: 2024-03-01 09:00:00
+lastmod: 2026-12-23
 tags:
   - algorithms
   - graphs
@@ -206,7 +207,7 @@ Problem: Is the graph bipartite?
 
 ### Representations
 
-Again, use [adjacency-lists representation](#Adjacency-list-Data-structure)
+Again, use [adjacency-lists representation](#adjacency-list-data-structure)
 
 - Based on iterating over vertices pointing from v
 - Real-world digraphs tend to be sparse
@@ -238,7 +239,7 @@ public class Digraph {
 
 Reachabiliity problem: Find all vertices reachable from s along a directed path.
 
-We can use [the same dfs method as for undirected graphs](<#Depth-first-Search-(DFS)>).
+We can use [the same dfs method as for undirected graphs](#depth-first-search-dfs).
 
 - Every undirected graph is a digraph with edges in both directions.
 - DFS is a digraph algorithm,
