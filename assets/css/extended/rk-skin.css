@@ -21,7 +21,7 @@
   --code-block-bg: #201e1b;
   --border: #b9bbb3;
   --radius: 4px;
-  --rk-accent: #e85a32;
+  --rk-accent: #b03d1a;
   color-scheme: light;
 
   /* Font stacks */
@@ -299,6 +299,11 @@ em.rk-accent {
   border-radius: var(--radius);
 }
 
+/* Comments: the theme's #6e738d is only 3.6:1 on the code block background */
+.chroma :is(.c, .ch, .cm, .c1, .cs, .cp, .cpf, .sd, .sh) {
+  color: #8b90a8;
+}
+
 .copy-code {
   border-color: var(--border);
 }
@@ -323,4 +328,33 @@ em.rk-accent {
   --pagefind-ui-background: var(--entry);
   --pagefind-ui-border: var(--border);
   --pagefind-ui-font: var(--rk-font-sans);
+}
+
+/* =============================================================================
+   9. 404
+   ============================================================================= */
+
+.not-found-page {
+  text-align: center;
+  padding: 4rem 0;
+}
+
+.not-found-page h1 {
+  font-size: clamp(5rem, 25vw, 10rem);
+  line-height: 1.1;
+}
+
+.not-found-page a {
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+
+/* Text for screen readers only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
