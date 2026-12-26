@@ -7,6 +7,7 @@
 {{- if $i }},{{ end }}
 {
   "title": {{ $p.Title | jsonify }},
+  "author": {{ $p.Params.author | default site.Params.author | jsonify }},
   "date": {{ $p.Date.Format "2006-01-02T15:04:05-07:00" | jsonify }},
   "summary": {{ $p.Summary | plainify | truncate 280 | jsonify }},
   "url": {{ $p.Permalink | jsonify }},
