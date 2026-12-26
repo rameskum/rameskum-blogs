@@ -54,14 +54,14 @@ adduser deploy
 usermod -aG sudo deploy
 ```
 
-`adduser` prompts for a password. Pick a strong one — this password doubles as
-your sudo password until SSH keys are set up (next step).
+`adduser` prompts for a password. Pick a strong one — this password is
+also your sudo password, and stays so after SSH keys are set up (next step).
 
 Verify the user is in the sudo group:
 
 ```bash
 id deploy
-# uid=1000(deploy) gid=1000(deploy) groups=1000(deploy),27(sudo)
+# uid=1000(deploy) gid=1000(deploy) groups=1000(deploy),27(sudo),100(users)
 ```
 
 ## 3. Add your SSH key (from your laptop)
@@ -89,14 +89,15 @@ goes wrong, it stays connected.
 ## 4. Harden SSH: disable passwords, enable verbose logging
 
 Now that key login works, kill password auth. Password logins are what bots
-brute-force all day. Edit `/etc/ssh/sshd_config` (or drop a file in
-`/etc/ssh/sshd_config.d/`):
+brute-force all day. Put the settings in `/etc/ssh/sshd_config.d/00-hardening.conf`,
+not in `/etc/ssh/sshd_config`: sshd keeps the first value it reads, and cloud
+images often ship a `50-cloud-init.conf` there that turns password login back on:
 
 ```bash
-sudo nano /etc/ssh/sshd_config
+sudo nano /etc/ssh/sshd_config.d/00-hardening.conf
 ```
 
-Set these lines (uncomment if needed):
+Set these lines:
 
 ```conf
 PasswordAuthentication no
@@ -115,7 +116,7 @@ LogLevel VERBOSE
 Validate the config before restarting — a typo here breaks all SSH logins:
 
 ```bash
-sudo sshd -t && sudo systemctl restart sshd
+sudo sshd -t && sudo systemctl restart ssh
 ```
 
 `sshd -t` exits silently on success and prints errors on failure. Only
@@ -128,10 +129,10 @@ Check recent logins. Verbose logging records a key fingerprint for each
 attempt:
 
 ```bash
-journalctl -u ssh --since today | grep -E "Accepted|Failed"
+sudo journalctl -u ssh --since today | grep -E "Accepted|Failed|Invalid user"
 ```
 
-`Accepted publickey for deploy` lines confirm key logins; `Failed password`
+`Accepted publickey for deploy` lines confirm key logins; `Invalid user`
 lines show brute-force attempts bouncing off your disabled password auth.
 
 ## 5. Firewall: deny everything, allow only SSH
@@ -162,7 +163,7 @@ Expected output:
 ```
 Status: active
 Logging: on (low)
-Default: deny (incoming), allow (outgoing), deny (routed)
+Default: deny (incoming), allow (outgoing), disabled (routed)
 New profiles: skip
 
 To                         Action      From
@@ -191,10 +192,14 @@ sudo apt install -y git fzf curl htop fail2ban
 - **curl** — every install script and health check starts with curl.
 - **htop** — `top` for humans; check load and memory at a glance.
 - **fail2ban** — watches the SSH logs from step 4 and bans IPs after
-  repeated failed attempts. Works out of the box on Debian/Ubuntu with the
-  `sshd` jail enabled by default:
+  repeated failed attempts. Works out of the box on Ubuntu with the
+  `sshd` jail enabled by default. On Debian 12 it fails to start until you
+  point the jail at the systemd journal:
 
 ```bash
+# Debian 12 only: there is no /var/log/auth.log to read
+printf '[sshd]\nbackend = systemd\n' | sudo tee /etc/fail2ban/jail.d/sshd.local
+
 sudo systemctl enable --now fail2ban
 sudo fail2ban-client status sshd
 ```
@@ -226,8 +231,8 @@ sudo apt install -y unattended-upgrades
 sudo dpkg-reconfigure -plow unattended-upgrades
 ```
 
-Answer `Yes`. It installs security updates daily and emails root on
-failures. Kernel updates still need a reboot — `cat /var/run/reboot-required`
+Answer `Yes`. It installs security updates daily, and sends email only if
+you set `Unattended-Upgrade::Mail` in `/etc/apt/apt.conf.d/50unattended-upgrades`. Kernel updates still need a reboot — `cat /var/run/reboot-required`
 tells you when.
 
 ## 9. Install Docker and add your user to the docker group
@@ -285,7 +290,7 @@ sudo ufw status | grep -q "22/tcp.*ALLOW" && echo "ufw ok"
 sudo sshd -T | grep -Ei "passwordauthentication|permitrootlogin"
 
 # 4. fail2ban watching ssh
-sudo fail2ban-client status sshd | grep -q "Status.*ok" && echo "fail2ban ok"
+sudo fail2ban-client status sshd | grep -q "Currently banned" && echo "fail2ban ok"
 
 # 5. docker works without sudo
 docker run --rm hello-world

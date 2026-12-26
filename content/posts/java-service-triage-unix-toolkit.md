@@ -83,13 +83,13 @@ Load average 14 on 8 cores, 212 MB free, disk 97% full — that's three separate
 ps -eo pid,%cpu,%mem,etime,cmd --sort=-%cpu | head -8
 
 # What's eating memory? (sorted, human-readable)
-ps -eo pid,%mem,rss,cmd --sort=-%mem | head -8 | awk '{printf "%s %s%% %sMB %s\n", $1, $2, $3/1024, $5}'
+ps -eo pid,%mem,rss,cmd --sort=-%mem | head -8 | awk 'NR>1 {printf "%s %s%% %.0fMB %s\n", $1, $2, $3/1024, $4}'
 
-# What's eating disk? (top 10 dirs, one level)
+# What's eating disk? (top 10 dirs, two levels)
 du -xh --max-depth=2 /var 2>/dev/null | sort -rh | head -10
 
 # Disk latency — is the disk itself slow, or just full?
-iostat -x 1 3 | awk '/vda/ {print "await:", $10"ms", "util:", $NF"%"}'
+iostat -x 1 3 | awk '/vda/ {print "r_await:", $6"ms", "w_await:", $12"ms", "util:", $NF"%"}'
 ```
 
 The classic 3 A.M. killer is a full disk: logs nobody rotated, and then the JVM can't write GC logs, can't write heap dumps, and starts throwing in creative ways. If `df` shows 100%, your next command is `journalctl --vacuum-size=500M` or truncating the runaway log — *then* you restart the service.
@@ -152,12 +152,12 @@ jq -r 'select(.uri != null) | "\(.duration_ms) \(.method) \(.uri)"' app.json.log
   | sort -rn | head -15
 
 # Which endpoint started failing FIRST?
-jq -r 'select(.level=="ERROR") | "\(.timestamp[0:16]) \(.uri)"' app.json.log \
+jq -r 'select(.level=="ERROR") | "\(."@timestamp"[0:16]) \(.uri)"' app.json.log \
   | sort | uniq | head -10
 
-# Error rate per minute, last 200 lines of context
+# Errors per minute, last 5000 lines
 tail -5000 app.json.log \
-  | jq -r 'select(.level=="ERROR") | .timestamp[0:16]' \
+  | jq -r 'select(.level=="ERROR") | ."@timestamp"[0:16]' \
   | sort | uniq -c
 ```
 
@@ -179,7 +179,7 @@ for i in 1 2 3; do
   jstack $PID > /tmp/td-$i.txt
   sleep 30
 done
-# No jstack on the box? (JDK 16+)
+# No jstack on the box?
 jcmd $PID Thread.print > /tmp/td-1.txt
 ```
 
@@ -200,8 +200,12 @@ grep -A 2 'java.lang.Thread.State: RUNNABLE' /tmp/td-1.txt \
 grep -A 25 "Found one Java-level deadlock" /tmp/td-1.txt | head -30
 
 # Which threads appear in all three dumps with the same stack? (the stuck ones)
-for f in /tmp/td-*.txt; do grep '^"' $f | cut -d'"' -f2 | sort > /tmp/names-$(basename $f); done
-comm -12 /tmp/names-td-1.txt /tmp/names-td-2.txt | head
+for i in 1 2 3; do
+  awk -v RS= '/^"/ {split($0, q, "\""); sub(/^[^\n]*\n/, ""); gsub(/<0x[0-9a-f]+>/, "")
+    gsub(/\n[ \t]*/, "|"); print q[2] "|" $0}' /tmp/td-$i.txt | sort > /tmp/stacks-$i.txt
+done
+comm -12 /tmp/stacks-1.txt /tmp/stacks-2.txt | comm -12 - /tmp/stacks-3.txt \
+  | grep '|at com\.' | cut -d'|' -f1-4 | head
 ```
 
 Learn to read the histogram at a glance:
@@ -210,11 +214,11 @@ Learn to read the histogram at a glance:
 |---|---|
 | 180 `TIMED_WAITING`, 8 `RUNNABLE` | Healthy-ish pool waiting on work |
 | 150 `BLOCKED` on one lock | Lock contention — find the lock holder |
-| 200 `WAITING` on `HikariPool` | Pool exhausted — downstream is slow/down |
+| 200 `TIMED_WAITING` in `HikariPool.getConnection` | Pool exhausted — downstream is slow/down |
 | 8 `RUNNABLE`, all in the same `at com.` line | CPU spin — infinite loop or pathological regex |
 | `parking` on `CompletableFuture` everywhere | Async pipeline stalled on one stage |
 
-The DB-outage scenario from step 3 shows up here as hundreds of threads `WAITING` on the Hikari pool — confirmation, not a new mystery.
+The DB-outage scenario from step 3 shows up here as hundreds of threads `TIMED_WAITING` on the Hikari pool — confirmation, not a new mystery.
 
 ## Step 5: GC logs — is the JVM sick?
 
@@ -222,21 +226,21 @@ If threads look fine but latency is terrible, the garbage collector is the next 
 
 ```bash
 # Worst pauses in the log (unified logging, -Xlog:gc*)
-grep -oE "Pause [A-Za-z ]+\([0-9.]+ms\)" gc.log \
-  | grep -oE "[0-9.]+ms" | sort -rn -t'm' -k1 | head -5
+grep -E "Pause .*ms$" gc.log \
+  | grep -oE "[0-9.]+ms$" | sort -rn | head -5
 
 # How often are we pausing? (pauses per minute during the incident)
-grep -c "Pause Young" gc.log
+grep "Pause Young.*ms$" gc.log | cut -c2-17 | uniq -c | tail
 
 # Allocation pressure signals
-grep -c "Promotion Failed" gc.log
-grep -c "to-space exhausted" gc.log
+grep -c "Evacuation Failure" gc.log       # JDK 21+
+grep -c "To-space exhausted" gc.log       # JDK 11 and 17
 
 # Heap trend — is the used heap climbing toward the max after every GC?
-grep "Pause Full" gc.log | tail -5
+grep "Pause Full.*ms$" gc.log | tail -5
 ```
 
-A healthy service shows young pauses in single-digit ms and full GCs rarely. The sick pattern: `Pause Full (45.2s)`, `to-space exhausted` repeating, heap used climbing after every collection — that's a memory leak wearing a GC problem costume, which takes you to step 6.
+A healthy service shows young pauses in single-digit ms and full GCs rarely. The sick pattern: `Pause Full` lines ending in `45200.000ms`, `Evacuation Failure` repeating, heap used climbing after every collection — that's a memory leak wearing a GC problem costume, which takes you to step 6.
 
 No GC logging enabled? Fix that *after* the incident — it's a one-line JVM flag (`-Xlog:gc*:file=/var/log/myservice/gc.log:time,uptime,level,tags:filecount=5,filesize=100m`) and it's the difference between a 10-minute diagnosis and a 3-hour one next time.
 
@@ -261,7 +265,7 @@ Sample of a leak caught red-handed:
 
 `OrderDTO` instances in the millions on a service that processes hundreds of orders a minute — something is retaining them. A cache without eviction, a listener list that only grows, a `ThreadLocal` that never clears. The histogram won't name the retainer (that's a heap dump + Eclipse MAT job for business hours), but it tells you *what* is leaking, which is usually enough to find the code.
 
-> ⚠️ `jmap -histo` triggers a full GC and briefly pauses the JVM. On a dying service that's already pausing, it's acceptable triage — but never run `jmap -dump` (full heap dump) on a production box during an incident unless you've accepted the pause. Take the dump from a canary or staging instead.
+> ⚠️ `jmap -histo` briefly pauses the JVM, and `jmap -histo:live` also triggers a full GC. On a dying service that's already pausing, it's acceptable triage — but never run `jmap -dump` (full heap dump) on a production box during an incident unless you've accepted the pause. Take the dump from a canary or staging instead.
 
 ## Step 7: The 60-second triage script
 

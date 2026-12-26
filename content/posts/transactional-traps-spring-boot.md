@@ -25,7 +25,7 @@ keywords:
 
 `@Transactional` is the most trusted annotation in Spring Boot — and the most quietly misunderstood. It looks like one annotation doing one job: wrap this method in a transaction. In practice it is a proxy, a set of defaults inherited from EJB, and a handful of hints to Hibernate, and each of those has a sharp edge. None of the five traps below throws an error at the point where you make the mistake. They all fail silently, in production, weeks later.
 
-Every trap in this post is reproduced with a real test, not a thought experiment. The harness is Spring Boot 4.1.2 (Spring Framework 7.0.10, Hibernate 7.4.13) against an in-memory H2 database, JUnit 6, 11 tests - seven that demonstrate the traps (trap 4 needs three) and four that prove the fixes. The full setup is two services, four small entities, and a test class; the snippets below are the real code, trimmed only where the trimming is obvious.
+Every trap in this post is reproduced with a real test, not a thought experiment. The [harness](https://github.com/rameskum/spring-transactional-traps) is Spring Boot 4.1.2 (Spring Framework 7.0.10, Hibernate 7.4.13) against an in-memory H2 database, JUnit 6, 11 tests - seven that demonstrate the traps (trap 4 needs three) and four that prove the fixes. The full setup is five services, four small entities, and a test class; the snippets below are the real code, trimmed only where the trimming is obvious.
 
 The domain is deliberately boring: orders, audit logs, payments, customers. The bugs are the interesting part.
 
@@ -209,7 +209,7 @@ void fix3_requiresNewIsolatesInnerFailure() {
 }
 ```
 
-`REQUIRES_NEW` suspends the outer transaction and starts a genuinely separate one — the inner failure rolls back only itself. The alternative, `Propagation.NESTED`, runs the inner work against a JDBC savepoint instead of a separate transaction: if the inner part fails it rolls back to the savepoint and the outer transaction can continue. That is cheaper than a second transaction, but it needs a database that supports savepoints, and it only works when the inner call goes through a proxy (trap 1 again).
+`REQUIRES_NEW` suspends the outer transaction and starts a genuinely separate one — the inner failure rolls back only itself. The alternative, `Propagation.NESTED`, runs the inner work against a JDBC savepoint instead of a separate transaction: if the inner part fails it rolls back to the savepoint and the outer transaction can continue. That is cheaper than a second transaction, but Boot's default JPA transaction manager with Hibernate refuses it with a `NestedTransactionNotSupportedException`, even with `nestedTransactionAllowed` set to `true`. It is an option for plain JDBC transactions (`JdbcTransactionManager`): it needs a database that supports savepoints, and it only works when the inner call goes through a proxy (trap 1 again).
 
 The decision rule: if the inner operation must survive the outer transaction failing — audit logs, notifications, outbox writes — it needs `REQUIRES_NEW` in a separate bean. If it must fail *with* the outer transaction, plain `REQUIRED` is correct and you should let the exception propagate instead of catching it.
 
@@ -346,7 +346,7 @@ Fetch joins and `@EntityGraph` are the usual fixes; `@BatchSize` is the middle g
 | --- | --- | --- | --- |
 | Self-invocation | `REQUIRES_NEW` silently ignored | Call never crosses the proxy | Separate bean (and never `private` methods) |
 | Checked exception | Failure commits half the work | Rollback only on unchecked, by default | `rollbackFor`, or unchecked exceptions |
-| Caught inner failure | `UnexpectedRollbackException` at commit | Inner failure marks the shared tx rollback-only | `REQUIRES_NEW` (or `NESTED` savepoint) in a separate bean |
+| Caught inner failure | `UnexpectedRollbackException` at commit | Inner failure marks the shared tx rollback-only | `REQUIRES_NEW` in a separate bean (`NESTED` only with plain JDBC transactions) |
 | `readOnly` | Writes vanish silently — or land anyway | Read-only session + MANUAL flush; IDENTITY inserts fire on `persist()` | Treat `readOnly` as a perf hint, never a guard |
 | N+1 inside the tx | Works fine, costs N queries | Lazy loading succeeds while the session is open | Fetch join / `@EntityGraph` / `@BatchSize`; assert statement counts in tests |
 
@@ -358,4 +358,4 @@ The through-line: `@Transactional` is not a declaration about your method. It is
 - Spring Data JPA reference, [Transactions](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html) — `readOnly` as a hint; Hibernate flush mode set to `MANUAL` in read-only transactions.
 - Spring Framework reference, [Using @Transactional](https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/annotations.html) — method visibility in proxy mode, and the 6.2 global default rollback configuration (`rollbackOn`).
 - Baeldung, [Handling UnexpectedRollbackException in Spring](https://www.baeldung.com/spring-unexpected-rollback-exception) — the rollback-only propagation scenario.
-- All 11 tests run on Spring Boot 4.1.2 (Spring Framework 7.0.10, Hibernate 7.4.13, H2 2.4.240, JUnit 6.0.3, JDK 25): 7 trap demonstrations (trap 4 has three variants) and 4 fixes (`readOnly` has none, by design) — all passing.
+- [All 11 tests](https://github.com/rameskum/spring-transactional-traps) run on Spring Boot 4.1.2 (Spring Framework 7.0.10, Hibernate 7.4.13, H2 2.4.240, JUnit 6.0.3, JDK 25): 7 trap demonstrations (trap 4 has three variants) and 4 fixes (`readOnly` has none, by design) — all passing.

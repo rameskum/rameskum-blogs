@@ -72,6 +72,7 @@ public class OutboxEvent {
     private String aggregateType;
     private String aggregateId;
     private String eventType;
+    @JdbcTypeCode(SqlTypes.JSON)   // org.hibernate; without it PostgreSQL rejects the insert
     @Column(columnDefinition = "jsonb")
     private String payload;
     private Instant createdAt = Instant.now();
@@ -120,12 +121,12 @@ public class OutboxRelay {
         for (OutboxEvent e : batch) {
             try {
                 // .get() blocks until the broker acks: at-least-once.
-                // On timeout/exception the tx rolls back and the row stays unpublished.
+                // On timeout/exception we stop here: this row and the rest stay unpublished.
                 kafka.send(topicFor(e), e.getAggregateId(), e.getPayload()).get(10, SECONDS);
                 e.setPublishedAt(Instant.now());
             } catch (Exception ex) {
                 log.warn("outbox relay failed for {}, will retry next poll", e.getId(), ex);
-                // leave unpublished — next poll retries it
+                break; // next poll retries it; going on would publish later events first
             }
         }
     }
@@ -154,26 +155,41 @@ services:
     image: postgres:17
     command: ["postgres", "-c", "wal_level=logical"]
   connect:
-    image: debezium/connect:2.7
+    image: quay.io/debezium/connect:3.8
     depends_on: [kafka, postgres]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: "1"
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
 ```
 
 ```json
 {
   "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "database.hostname": "postgres",
+  "database.port": "5432",
+  "database.user": "postgres",
+  "database.password": "change-me",
+  "database.dbname": "postgres",
+  "topic.prefix": "shop",
   "plugin.name": "pgoutput",
   "slot.name": "outbox_slot",
   "table.include.list": "public.outbox",
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
   "transforms": "outbox",
   "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
   "transforms.outbox.table.field.event.key": "aggregate_id",
   "transforms.outbox.table.field.event.payload": "payload",
-  "transforms.outbox.route.by.field": "event_type",
+  "transforms.outbox.table.fields.additional.placement": "event_type:header:eventType",
+  "transforms.outbox.route.by.field": "aggregate_type",
   "transforms.outbox.route.topic.replacement": "${routedByValue}"
 }
 ```
 
-The Outbox Event Router SMT reads your row and produces a proper Kafka record: `aggregate_id` becomes the key, `payload` becomes the value, `event_type` routes to the topic (`OrderCreated` → topic `OrderCreated`). Your service's write path doesn't change at all — you just delete the polling relay.
+The Outbox Event Router SMT reads your row and produces a proper Kafka record: `aggregate_id` becomes the key, `payload` becomes the value, `aggregate_type` routes to the topic (`Order` → topic `Order`), and `event_type` travels as a header. Your service's write path doesn't change at all — you just delete the polling relay.
 
 The operational cost is real, though: you're now running Debezium + Kafka Connect, managing a logical replication slot, and one stalled consumer can grow your Postgres WAL. That's the price of near-real-time.
 
@@ -190,7 +206,7 @@ The operational cost is real, though: you're now running Debezium + Kafka Connec
 Walk the 3 AM scenario through the pattern:
 
 1. `placeOrder` commits. Order row **and** outbox row are durable. Kafka is down — nobody cares yet.
-2. The relay's `kafka.send(...).get()` throws. The relay transaction rolls back. `published_at` stays NULL.
+2. The relay's `kafka.send(...).get()` throws. The relay logs it and stops the batch. `published_at` stays NULL.
 3. Next poll: the row is still unpublished. Relay retries. And retries.
 4. Broker recovers. The event publishes. Downstream catches up.
 
@@ -206,8 +222,8 @@ Neither half works alone. Together, they close the loop.
 
 ## Gotchas worth knowing
 
-- **Ordering:** key every record by `aggregate_id` so all events for one aggregate land on one partition, in order. Cross-aggregate ordering is not guaranteed — design your consumers accordingly.
-- **Table growth:** published rows are dead weight. Purge them on a schedule (`DELETE FROM outbox WHERE published_at < now() - interval '7 days'`), or you'll be explaining a 50 GB outbox table in a year.
+- **Ordering:** key every record by `aggregate_id` so all events for one aggregate land on one partition, in order. With the polling relay that holds for one relay instance: two replicas using `SKIP LOCKED` can publish the same aggregate out of order. Cross-aggregate ordering is not guaranteed — design your consumers accordingly.
+- **Table growth:** published rows are dead weight. Purge them on a schedule (`DELETE FROM outbox WHERE published_at < now() - interval '7 days'`), or you'll be explaining a 50 GB outbox table in a year. With Debezium `published_at` stays NULL, so purge on `created_at`.
 - **Payload schema:** JSON is fine; version it (`event_type` + a schema version in the payload) because consumers will outlive your current model.
 - **Don't over-engineer the start:** polling relay, one instance, 1-second interval. You can run a surprising amount of business through that.
 
