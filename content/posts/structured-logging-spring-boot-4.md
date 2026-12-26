@@ -115,7 +115,7 @@ logging:
     json:
       exclude: log.level            # drop fields you don't need
       rename:
-        process.id: procid          # rename to match your ingestion schema —
+        process.pid: procid         # rename to match your ingestion schema —
                                    # note this departs from ECS naming, so do it
                                    # only when the downstream schema requires it
       add:
@@ -154,7 +154,7 @@ public class OrgLogFormat implements StructuredLogFormatter<ILoggingEvent> {
     public String format(ILoggingEvent event) {
         return "time=" + event.getInstant()
                 + " level=" + event.getLevel()
-                + " message=" + event.getMessage() + "\n";
+                + " message=" + event.getFormattedMessage() + "\n";
     }
 }
 ```
@@ -196,9 +196,9 @@ Three property families to know when wiring OTLP export:
 - OTLP log-export tuning: `management.opentelemetry.logging.export.otlp.*`
 - Other tracing exporters follow `management.tracing.export.{name}.*` — e.g. `management.tracing.export.zipkin.*` for Zipkin
 
-Those are the Boot 4 names as documented in the [official tracing reference](https://docs.spring.io/spring-boot/4.1/reference/actuator/tracing.html). The 3.x `management.otlp.*` properties were relocated under the new `management.opentelemetry.*` / `management.tracing.export.*` names, so if you're migrating a 3.x app that shipped logs or traces to an OTel collector, check the exact old-to-new mapping in that reference and the Spring Boot 4.0 migration guide rather than trusting any single rename pair — then grep your config for the old prefixes.
+Those are the Boot 4 names as documented in the [official tracing reference](https://docs.spring.io/spring-boot/4.1/reference/actuator/tracing.html). The 3.x `management.otlp.tracing.*` and `management.otlp.logging.*` properties were relocated under the new `management.opentelemetry.*` / `management.tracing.export.*` names, so if you're migrating a 3.x app that shipped logs or traces to an OTel collector, check the exact old-to-new mapping in that reference and the Spring Boot 4.0 migration guide rather than trusting any single rename pair — then grep your config for the old prefixes.
 
-One conceptual distinction worth keeping straight: `logging.structured.format.console: ecs` controls the *rendered* log output, while `management.logging.export.otlp.*` configures *OTLP log export* — the exporter sends OpenTelemetry's log data model, not the ECS JSON string. Console/file JSON and OTLP export are separate paths.
+One conceptual distinction worth keeping straight: `logging.structured.format.console: ecs` controls the *rendered* log output, while `management.opentelemetry.logging.export.otlp.*` configures *OTLP log export* — the exporter sends OpenTelemetry's log data model, not the ECS JSON string. Console/file JSON and OTLP export are separate paths.
 
 ## What never goes in the logs
 

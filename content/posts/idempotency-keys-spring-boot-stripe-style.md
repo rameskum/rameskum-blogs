@@ -52,7 +52,7 @@ State machine: `IN_PROGRESS → COMPLETED` (or `FAILED` on 5xx — still replaye
 -- V1__idempotency_keys.sql (Flyway)
 CREATE TABLE idempotency_keys (
     idempotency_key VARCHAR(255) PRIMARY KEY,  -- client-supplied UUID
-    endpoint        VARCHAR(512) NOT NULL,     -- POST /api/orders (scopes the key)
+    endpoint        VARCHAR(512) NOT NULL,     -- POST /api/orders
     fingerprint     CHAR(64)    NOT NULL,      -- SHA-256(method, path, query, body)
     status          VARCHAR(16) NOT NULL,      -- IN_PROGRESS, COMPLETED, FAILED
     response_status INT,
@@ -74,7 +74,6 @@ public class IdempotencyRecord {
     @Enumerated(EnumType.STRING)
     private IdempotencyStatus status;   // IN_PROGRESS, COMPLETED, FAILED
     private Integer responseStatus;
-    @Lob
     private String responseBody;
     private Instant createdAt;
     private Instant expiresAt;
@@ -108,7 +107,6 @@ store as COMPLETED/FAILED       └─ done + fingerprint differs → 422 wrong 
 public class IdempotencyFilter extends OncePerRequestFilter {
 
     private static final String HEADER = "Idempotency-Key";
-    private static final Duration TTL = Duration.ofHours(24);
     private static final Set<String> MUTATING =
             Set.of("POST", "PUT", "PATCH", "DELETE");
 
@@ -132,10 +130,10 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
-        // cache the body so we can read it twice: once for the fingerprint, once downstream
-        var cachedReq = new ContentCachingRequestWrapper(req);
+        // read the body now, so we can use it twice: once for the fingerprint, once downstream
+        var cachedReq = new CachedBodyRequest(req);
         String fingerprint = sha256(req.getMethod() + " " + req.getRequestURI()
-                + "?" + req.getQueryString() + "\n" + bodyOf(cachedReq));
+                + "?" + req.getQueryString() + "\n" + cachedReq.body());
         String endpoint = req.getMethod() + " " + req.getRequestURI();
 
         var existing = idempotency.tryClaim(key, endpoint, fingerprint);
@@ -153,7 +151,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             throw e;
         }
         int status = cachedRes.getStatus();
-        idempotency.storeResult(key, status, bodyOf(cachedRes),
+        idempotency.storeResult(key, status,
+                new String(cachedRes.getContentAsByteArray(), StandardCharsets.UTF_8),
                 status < 500 ? IdempotencyStatus.COMPLETED : IdempotencyStatus.FAILED);
         cachedRes.copyBodyToResponse();
     }
@@ -170,34 +169,83 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             res.getWriter().write(rec.getResponseBody());
         }
     }
-    // sha256(), bodyOf(), writeError(), isExcluded() omitted for brevity
+    // sha256(), writeError(), isExcluded() omitted for brevity
+}
+```
+
+`ContentCachingRequestWrapper` can't do this job: it holds nothing until something downstream reads the body. This wrapper reads it up front:
+
+```java
+class CachedBodyRequest extends HttpServletRequestWrapper {
+
+    private final byte[] body;
+
+    CachedBodyRequest(HttpServletRequest req) throws IOException {
+        super(req);
+        this.body = req.getInputStream().readAllBytes();
+    }
+
+    String body() {
+        return new String(body, StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public ServletInputStream getInputStream() {
+        var in = new ByteArrayInputStream(body);
+        return new ServletInputStream() {
+            @Override public int read() { return in.read(); }
+            @Override public boolean isFinished() { return in.available() == 0; }
+            @Override public boolean isReady() { return true; }
+            @Override public void setReadListener(ReadListener listener) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
+    @Override
+    public BufferedReader getReader() {
+        return new BufferedReader(new InputStreamReader(getInputStream(), StandardCharsets.UTF_8));
+    }
 }
 ```
 
 The claim is the heart of the race safety — one insert, arbitrated by the primary key:
 
 ```java
+public interface IdempotencyRepository extends JpaRepository<IdempotencyRecord, String> {
+
+    // not save(): with an assigned id, save() updates an existing row instead of failing
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO idempotency_keys
+                (idempotency_key, endpoint, fingerprint, status, created_at, expires_at)
+            VALUES (:key, :endpoint, :fingerprint, 'IN_PROGRESS', :now, :expires)
+            ON CONFLICT (idempotency_key) DO NOTHING
+            """)
+    int claim(String key, String endpoint, String fingerprint, Instant now, Instant expires);
+
+    void deleteByExpiresAtBefore(Instant cutoff);
+}
+
 @Service
 public class IdempotencyService {
 
+    private static final Duration TTL = Duration.ofHours(24);
+
     private final IdempotencyRepository repo;
+
+    public IdempotencyService(IdempotencyRepository repo) {
+        this.repo = repo;
+    }
 
     /** @return empty if this call won the claim, otherwise the existing record */
     @Transactional
     public Optional<IdempotencyRecord> tryClaim(String key, String endpoint, String fingerprint) {
-        var rec = new IdempotencyRecord();
-        rec.setIdempotencyKey(key);
-        rec.setEndpoint(endpoint);
-        rec.setFingerprint(fingerprint);
-        rec.setStatus(IdempotencyStatus.IN_PROGRESS);
-        rec.setCreatedAt(Instant.now());
-        rec.setExpiresAt(Instant.now().plus(TTL));
-        try {
-            repo.saveAndFlush(rec);          // PK collision ⇒ we lost the race
+        Instant now = Instant.now();
+        if (repo.claim(key, endpoint, fingerprint, now, now.plus(TTL)) == 1) {
             return Optional.empty();
-        } catch (DataIntegrityViolationException e) {
-            return repo.findById(key);       // winner's record (or in-progress row)
         }
+        return repo.findById(key);           // PK collision ⇒ winner's record (or in-progress row)
     }
 
     @Transactional
@@ -227,6 +275,7 @@ Note the expired-key path falls out naturally: once the purge deletes a row, the
 class IdempotencyFilterTest {
 
     @Autowired MockMvc mvc;
+    @Autowired IdempotencyService svc;  // on real PostgreSQL: ON CONFLICT is not H2 syntax
     @MockitoBean OrderService orders;   // the thing we must not run twice
 
     @Test
@@ -271,12 +320,11 @@ class IdempotencyFilterTest {
 
     @Test
     void concurrentRetries_onlyOneExecutes() throws Exception {
-        var svc = new IdempotencyService(repo);   // real repo, H2/Testcontainers
         String key = UUID.randomUUID().toString();
         var barrier = new CyclicBarrier(2);
         var wins = new AtomicInteger();
         Runnable claim = () -> {
-            await(barrier);
+            try { barrier.await(); } catch (Exception e) { throw new IllegalStateException(e); }
             if (svc.tryClaim(key, "POST /api/orders", "fp").isEmpty()) wins.incrementAndGet();
         };
         var t1 = Thread.ofVirtual().start(claim);   // virtual threads: cheap concurrency
@@ -291,7 +339,7 @@ class IdempotencyFilterTest {
 
 ## Gotchas worth knowing
 
-- **Scope keys per endpoint (and per tenant).** Stripe scopes keys per API key; at minimum include the endpoint in the record so `POST /orders` and `POST /refunds` can never share a key's fate.
+- **Scope keys per endpoint (and per tenant).** Stripe scopes keys per API key; here the method and path are part of the fingerprint, so a key first used on `POST /orders` gets a 422 on `POST /refunds`, never the wrong replay.
 - **Fingerprint the full request.** Method + path + query string + body. A client that reuses a key across different payloads is buggy — the fingerprint turns that bug into a loud 422 instead of a silent wrong replay.
 - **Generate keys client-side.** UUID v4 per user action (button click), not per HTTP attempt — the retry must carry the *same* key. Stripe's engineering blog goes further: derive keys from the business operation (`checkout:{cartId}:{attempt}`) so even a client restart retries safely.
 - **Don't store PII-adjacent bodies blindly.** The response cache is a database table — cap body size (1 MB above), and think before caching endpoints that return tokens or PII.
